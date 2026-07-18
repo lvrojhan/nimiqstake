@@ -165,13 +165,14 @@ export class NimiqService {
       body: JSON.stringify({
         jsonrpc: "2.0",
         id: 1,
-        method: "getAccount",
+        method: "getAccountByAddress",
         params: [address],
       }),
     });
     const data = await res.json();
     if (data.error) throw new Error(`RPC error: ${data.error.message}`);
-    return data.result;
+    const result = data.result?.data || data.result;
+    return result;
   }
 
   /**
@@ -190,7 +191,10 @@ export class NimiqService {
     });
     const data = await res.json();
     if (data.error) throw new Error(`RPC error: ${data.error.message}`);
-    return typeof data.result === "number" ? data.result : parseInt(data.result);
+    const result = data.result;
+    if (typeof result === "number") return result;
+    if (result && typeof result === "object" && typeof result.data === "number") return result.data;
+    return parseInt(result);
   }
 
   /**
@@ -209,7 +213,7 @@ export class NimiqService {
     });
     const data = await res.json();
     if (data.error) throw new Error(`Broadcast failed: ${data.error.message}`);
-    return data.result;
+    return data.result?.data || data.result;
   }
 
   /**
@@ -226,37 +230,28 @@ export class NimiqService {
     const amountLuna = Math.floor(amountNim * LUNA_PER_NIM);
     const feeLuna = 1; // minimal fee (0.00001 NIM)
 
-    // Platform wallet address (the sender)
     const platformWallet = "NQ27 9CG2 XP33 N5NH 29EP 2YUS LMKV 3EM0 R4DJ";
 
-    // Get sender account info (nonce) and current height
-    const [senderAccount, currentHeight] = await Promise.all([
-      this.getAccountInfo(platformWallet),
-      this.getCurrentHeight(),
-    ]);
+    const currentHeight = await this.getCurrentHeight();
 
     this.logger.log(
       `Sending ${amountNim} NIM from ${platformWallet} to ${recipientAddress} ` +
-      `(nonce: ${senderAccount.nonce}, height: ${currentHeight})`
+      `(height: ${currentHeight})`
     );
 
-    // Decode recipient address to 20 bytes
     const recipientBytes = decodeNimiqAddress(recipientAddress);
 
-    // Build the content to sign (without signature)
     const content = getTransactionContent(
       recipientBytes,
       amountLuna,
       feeLuna,
-      currentHeight + 1, // validity starts at next block
+      currentHeight + 1,
       NIMIQ_NETWORK_ID,
       this.keyPair!.publicKey,
     );
 
-    // Sign the content
     const signature = nacl.sign.detached(content, this.keyPair!.secretKey);
 
-    // Build the full transaction
     const rawTx = buildBasicTransaction(
       recipientBytes,
       amountLuna,
@@ -267,7 +262,6 @@ export class NimiqService {
       signature,
     );
 
-    // Convert to hex and broadcast
     const hexTx = Buffer.from(rawTx).toString("hex");
     this.logger.log(`Broadcasting raw tx (${rawTx.length} bytes)`);
 
