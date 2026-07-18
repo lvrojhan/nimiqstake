@@ -1,0 +1,49 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id              String @id @default(cuid())
+  wallet          String @unique
+
+  points          Int @default(0)
+  totalStaked     Int @default(0)
+
+  referralCode    String @unique
+  totalReferrals  Int @default(0)
+  referralPoints  Int @default(0)
+
+  createdAt       DateTime @default(now())
+
+  stakes         Stake[]
+  referrals      Referral[]
+}
+
+model Stake {
+  id        String @id @default(cuid())
+  amount    Int
+  txHash    String?
+  active    Boolean @default(true)
+
+  userId    String
+  user      User @relation(fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
+}
+
+model Referral {
+  id        String @id @default(cuid())
+
+  code      String
+  reward    Int @default(0)
+
+  ownerId   String
+  owner     User @relation(fields: [ownerId], references: [id])
+
+  createdAt DateTime @default(now())
+}

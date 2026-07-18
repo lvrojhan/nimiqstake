@@ -1,0 +1,15 @@
+node_modules
+.turbo
+.next
+dist
+build
+*.db
+*.db-journal
+.env
+.env.*
+!.env.example
+*.log
+start.bat
+seed-fake-users.js
+test.py
+.DS_Store
